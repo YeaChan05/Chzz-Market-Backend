@@ -142,6 +142,61 @@ border-radius: 20px;" >
 
 <br>
 
+## 조회 전용 데모
+
+Spring 프로필 `demo`는 경매 목록·상세·검색, 카테고리 조회, 상태 확인을 제공합니다. 이 프로필에서 객체 저장소·Quartz 경매 종료·OAuth 로그인·결제 연동은 비활성화됩니다.
+
+`SPRING_PROFILES_ACTIVE=demo`로 컨테이너를 실행하고 두 백엔드 인스턴스에 같은 MySQL·Redis·Elasticsearch 접속 설정을 전달합니다.
+
+| 환경 변수 | 예시 |
+| --- | --- |
+| `SPRING_DATASOURCE_URL` | `jdbc:mysql://mysql:3306/chzzdb` |
+| `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD` | 배포 환경의 DB 계정 및 비밀번호 |
+| `SPRING_DATA_REDIS_HOST`, `SPRING_DATA_REDIS_PORT` | `redis`, `6379` |
+| `SPRING_ELASTICSEARCH_URIS` | `http://elasticsearch:9200` |
+| `CLIENT_URL` | 브라우저에서 접속하는 프런트엔드 주소 |
+
+Kubernetes의 상태 확인 경로는 `/actuator/health/liveness`와 `/actuator/health/readiness`입니다.
+홈서버 배포 설정은 운영 저장소에서 관리합니다.
+
+## 백엔드 모듈
+
+루트에서 `./gradlew build`를 실행하면 `:market`이 하위 모듈과 공통 오류 모듈을 조립해 `market/build/libs/`에 Spring Boot 실행 JAR을 만듭니다.
+
+| 모듈 | 현재 역할 |
+| --- | --- |
+| `:common:error` | 도메인에 의존하지 않는 오류 코드 계약, 비즈니스 예외 기반 클래스, 오류 응답 형식 |
+| `:market` | Spring Boot 실행 클래스, API, 기존 경매·입찰 서비스와 저장소, 앱 오류 처리 및 테스트 |
+| `:market:model` | 저장 기술에 의존하지 않는 값 객체 |
+| `:market:service` | 이미지 업로드 URL 발급 유스케이스 |
+| `:market:infrastructure` | 객체 저장소와 경매 좋아요의 아웃바운드 포트 |
+| `:market:repository-jpa` | 좋아요 JPA 어댑터와 공통 감사 엔티티 |
+| `:market:storage-s3` | S3 호환 객체 저장소 어댑터 |
+
+좋아요 변경과 경매 시작·취소 알림은 `AuctionLikes` 포트를 사용합니다. 기존 경매 조회는 `repository-jpa`가 생성한 QueryDSL 엔티티 타입을 사용합니다.
+
+### 이미지 저장소
+
+실행 앱은 `:market:storage-s3`의 자동 설정을 통해 S3 호환 어댑터를 연결합니다.
+
+R2는 쓰기 기능을 허용하는 배포에서 아래 설정으로 연결합니다. 서명 PUT 주소에는 R2의 S3 API 엔드포인트를 쓰고, 이미지 조회 주소는 `public-base-url`로 설정합니다. 버킷 CORS에는 프런트엔드 출처와 브라우저가 보내는 PUT 요청 헤더를 허용합니다.
+
+```yaml
+chzz:
+  storage:
+    enabled: true
+    public-base-url: ${IMAGE_PUBLIC_BASE_URL}
+    s3:
+      endpoint: ${R2_S3_ENDPOINT}
+      region: auto
+      bucket: ${R2_BUCKET}
+      path-style-access: true
+      access-key: ${R2_ACCESS_KEY}
+      secret-key: ${R2_SECRET_KEY}
+```
+
+기존 AWS 설정인 `cloud.aws.credentials.*`, `cloud.aws.region.static`, `cloud.aws.s3.bucket`, `cloud.aws.cloudfront.domain`도 계속 읽습니다. 이미 DB에 저장된 이미지 주소는 복원 시 별도로 이관합니다.
+
 ## 🛢️ ERD
 
 > 추후 업데이트 예정

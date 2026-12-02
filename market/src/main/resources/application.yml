@@ -1,0 +1,12 @@
+spring:
+  profiles:
+    active: local
+
+chzz:
+  storage:
+    public-base-url: ${cloud.aws.cloudfront.domain}
+    s3:
+      bucket: ${cloud.aws.s3.bucket:}
+      region: ${cloud.aws.region.static:}
+      access-key: ${cloud.aws.credentials.access-key:}
+      secret-key: ${cloud.aws.credentials.secret-key:}

@@ -1,9 +1,11 @@
-FROM openjdk:17-jdk
+FROM eclipse-temurin:17-jre
 
-ARG JAR_FILE=build/libs/*-SNAPSHOT.jar
+ARG JAR_FILE=market/build/libs/market-*-SNAPSHOT.jar
 
 COPY ${JAR_FILE} app.jar
 
-ENTRYPOINT ["java","-jar","-Dspring.profiles.active=prod", "-Duser.timezone=Asia/Seoul" ,"/app.jar"]
+ENV SPRING_PROFILES_ACTIVE=prod
+
+ENTRYPOINT ["java", "-Duser.timezone=Asia/Seoul", "-jar", "/app.jar"]
 
 EXPOSE 8080

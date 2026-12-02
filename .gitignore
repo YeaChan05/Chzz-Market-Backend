@@ -9,5 +9,5 @@ gen
 
 build/
 .gradle/
-src/main/resources/application-local.yml
-src/main/resources/application-prod.yml
+/market/src/main/resources/application-local.yml
+/market/src/main/resources/application-prod.yml

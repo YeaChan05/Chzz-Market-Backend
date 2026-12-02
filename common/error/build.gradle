@@ -1,0 +1,20 @@
+plugins {
+    id 'java-library'
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    api platform('org.springframework.boot:spring-boot-dependencies:3.2.7')
+    api 'org.springframework:spring-web'
+
+    compileOnly 'org.projectlombok:lombok'
+    annotationProcessor platform('org.springframework.boot:spring-boot-dependencies:3.2.7')
+    annotationProcessor 'org.projectlombok:lombok'
+}

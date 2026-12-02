@@ -1,0 +1,26 @@
+plugins {
+    id 'java-library'
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    implementation project(':market:infrastructure')
+    implementation platform('org.springframework.boot:spring-boot-dependencies:3.2.7')
+    implementation 'org.springframework.boot:spring-boot-autoconfigure'
+    implementation platform('software.amazon.awssdk:bom:2.59.15')
+    implementation 'software.amazon.awssdk:s3'
+
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+}

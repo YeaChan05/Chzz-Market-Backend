@@ -1,1 +1,10 @@
 rootProject.name = 'market'
+
+def homelabPluginDir = providers.gradleProperty('homelabPluginDir')
+if (homelabPluginDir.isPresent()) {
+    includeBuild(homelabPluginDir.get())
+}
+
+include ':common:error'
+include ':market:model', ':market:infrastructure', ':market:service',
+        ':market:repository-jpa', ':market:storage-s3'
