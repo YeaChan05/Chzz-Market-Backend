@@ -9,6 +9,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.util.Assert;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
+import software.amazon.awssdk.http.urlconnection.UrlConnectionHttpClient;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.S3Configuration;
@@ -30,6 +31,7 @@ public class ImageS3AutoConfiguration {
                 AwsBasicCredentials.create(properties.accessKey(), properties.secretKey()));
         var region = Region.of(properties.region());
         var client = S3Client.builder().credentialsProvider(credentials).region(region)
+                .httpClientBuilder(UrlConnectionHttpClient.builder())
                 .serviceConfiguration(S3Configuration.builder()
                         .pathStyleAccessEnabled(properties.pathStyleAccess())
                         .chunkedEncodingEnabled(false)
