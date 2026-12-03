@@ -35,7 +35,7 @@ class ImageControllerTest extends AuthenticatedRequestTest {
                         .contentType(MediaType.TEXT_PLAIN)
                         .content("photo.jpg"))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.objectKey", matchesPattern("profile/[0-9a-f-]+/photo\\.jpg")))
+                .andExpect(jsonPath("$.objectKey", matchesPattern("profile/[0-9a-f-]{36}/1_photo\\.jpg")))
                 .andExpect(jsonPath("$.uploadUrl").value("https://bucket.test/object"))
                 .andExpect(jsonPath("$.expiration").exists());
     }
@@ -46,8 +46,8 @@ class ImageControllerTest extends AuthenticatedRequestTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("[\"first.jpg\",\"second.jpg\"]"))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$[0].objectKey", matchesPattern("auction/[0-9a-f-]+/" + "first.jpg".hashCode())))
-                .andExpect(jsonPath("$[1].objectKey", matchesPattern("auction/[0-9a-f-]+/" + "second.jpg".hashCode())))
+                .andExpect(jsonPath("$[0].objectKey", matchesPattern("auction/[0-9a-f-]{36}/1_" + "first.jpg".hashCode())))
+                .andExpect(jsonPath("$[1].objectKey", matchesPattern("auction/[0-9a-f-]{36}/1_" + "second.jpg".hashCode())))
                 .andExpect(jsonPath("$[1].uploadUrl").value("https://bucket.test/object"));
     }
 }
