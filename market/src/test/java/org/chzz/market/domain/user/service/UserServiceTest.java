@@ -271,6 +271,20 @@ class UserServiceTest {
         }
 
         @Test
+        void 새_이미지가_없으면_기존_프로필_이미지를_유지한다() {
+            when(userRepository.findById(user3.getId())).thenReturn(Optional.of(user3));
+            when(userRepository.findByNickname("변경된 닉네임")).thenReturn(Optional.empty());
+            String imageUrl = user3.getProfileImageUrl();
+            UpdateUserProfileRequest request = UpdateUserProfileRequest.builder()
+                    .nickname("변경된 닉네임")
+                    .build();
+
+            userService.updateUserProfile(user3.getId(), request);
+
+            assertThat(user3.getProfileImageUrl()).isEqualTo(imageUrl);
+        }
+
+        @Test
         @DisplayName("5.실패 - 유저를 찾을 수 없음")
         void updateUserProfile_Fail_UserNotFound() {
             // given

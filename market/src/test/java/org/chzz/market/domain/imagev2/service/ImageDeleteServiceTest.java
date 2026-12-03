@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
 class ImageDeleteServiceTest {
@@ -35,6 +36,7 @@ class ImageDeleteServiceTest {
     @BeforeEach
     void setUp() {
         imageDeleteService = new ImageDeleteService(Optional.of(storage));
+        ReflectionTestUtils.setField(imageDeleteService, "publicBaseUrl", "https://market.example/media/");
     }
 
     @Test
@@ -52,6 +54,16 @@ class ImageDeleteServiceTest {
         // then
         verify(storage, times(1)).delete("image1.jpg");
         verify(storage, times(1)).delete("image2.jpg");
+    }
+
+    @Test
+    void 공개_URL의_경로와_인코딩을_제외하고_객체를_삭제한다() {
+        Image image = mock(Image.class);
+        when(image.getCdnPath()).thenReturn("/media/auction/test/%ED%95%9C%20%23%25.jpg");
+
+        imageDeleteService.deleteImages(List.of(image));
+
+        verify(storage).delete("auction/test/한 #%.jpg");
     }
 
     @Test

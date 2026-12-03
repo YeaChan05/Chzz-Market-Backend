@@ -58,7 +58,7 @@ public class ImageService {
     private List<Image> createImages(final Auction auction, final List<String> objectKeys) {
         return IntStream.range(0, objectKeys.size())
                 .mapToObj(i -> Image.builder()
-                        .cdnPath(publicBaseUrl + "/" + objectKeys.get(i))
+                        .cdnPath(PublicImageLinks.create(publicBaseUrl, objectKeys.get(i)))
                         .sequence((i + 1))
                         .auction(auction)
                         .build())
@@ -135,7 +135,7 @@ public class ImageService {
                     String objectKey = entry.getValue();
                     return Image.builder()
                             .sequence(sequence)
-                            .cdnPath(publicBaseUrl + "/" + objectKey)
+                            .cdnPath(PublicImageLinks.create(publicBaseUrl, objectKey))
                             .auction(auction)
                             .build();
                 }).toList();

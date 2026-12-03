@@ -8,6 +8,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.chzz.market.domain.auction.entity.AuctionStatus;
 import org.chzz.market.domain.auction.repository.AuctionQueryRepository;
 import org.chzz.market.domain.auction.repository.AuctionRepository;
+import org.chzz.market.domain.image.service.PublicImageLinks;
 import org.chzz.market.domain.user.dto.request.UpdateUserProfileRequest;
 import org.chzz.market.domain.user.dto.request.UserCreateRequest;
 import org.chzz.market.domain.user.dto.response.NicknameAvailabilityResponse;
@@ -96,9 +97,12 @@ public class UserService {
      * 회원 프로필 이미지 변경
      */
     private String handleProfileImage(String objectKey, Boolean useDefaultImage, String currentProfileImageUrl) {
-        if (useDefaultImage) {
-            return null;  // 기존 이미지를 삭제하고 기본이미지로 (null)
+        if (Boolean.TRUE.equals(useDefaultImage)) {
+            return null;
         }
-        return publicBaseUrl + "/" + objectKey;
+        if (objectKey == null || objectKey.isBlank()) {
+            return currentProfileImageUrl;
+        }
+        return PublicImageLinks.create(publicBaseUrl, objectKey);
     }
 }
