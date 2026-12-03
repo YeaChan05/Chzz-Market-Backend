@@ -11,6 +11,7 @@ import org.chzz.market.domain.auction.entity.Auction;
 import org.chzz.market.domain.auction.entity.AuctionStatus;
 import org.chzz.market.domain.auction.repository.AuctionRepository;
 import org.chzz.market.domain.image.service.ObjectKeyValidator;
+import org.chzz.market.image.model.ImageUploadKey;
 import org.chzz.market.domain.user.entity.User;
 import org.chzz.market.domain.user.error.UserErrorCode;
 import org.chzz.market.domain.user.error.exception.UserException;
@@ -38,7 +39,7 @@ public class AuctionRegistrationService implements RegistrationService {
 
         auctionRepository.save(auction);
         List<String> objectKeys = request.objectKeys();
-        objectKeys.forEach(objectKeyValidator::validate);
+        objectKeys.forEach(key -> objectKeyValidator.validate(ImageUploadKey.AUCTION, userId, key));
 
         eventPublisher.publishEvent(new ImageUploadEvent(auction, objectKeys));
         eventPublisher.publishEvent(new AuctionRegistrationEvent(auction.getId(), auction.getEndDateTime()));

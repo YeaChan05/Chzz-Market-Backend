@@ -13,7 +13,7 @@ public enum ImageErrorCode implements ErrorCode {
     IMAGE_UPLOAD_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "이미지 업로드를 실패했습니다."),
     IMAGE_DELETE_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "이미지 삭제를 실패했습니다."),
     IMAGE_STORAGE_DISABLED(HttpStatus.SERVICE_UNAVAILABLE, "이미지 저장소를 사용할 수 없습니다."),
-    INVALID_OBJECT_KEY(HttpStatus.INTERNAL_SERVER_ERROR,"존재하지 않는 object key입니다."),;
+    INVALID_OBJECT_KEY(HttpStatus.BAD_REQUEST, "사용할 수 없는 이미지입니다.");
 
     private final HttpStatus httpStatus;
     private final String message;

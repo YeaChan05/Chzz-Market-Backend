@@ -2,8 +2,8 @@ package org.chzz.market.image.service;
 
 import java.time.Duration;
 import java.util.List;
-import java.util.UUID;
 import org.chzz.market.image.infrastructure.ImageObjectStorage;
+import org.chzz.market.image.model.ImageUploadKey;
 import org.chzz.market.image.model.UploadUrl;
 
 public class ImageUploadService implements CreateImageUploadUrls {
@@ -16,14 +16,14 @@ public class ImageUploadService implements CreateImageUploadUrls {
     }
 
     @Override
-    public UploadUrl forProfile(String fileName) {
-        return storage.presignUpload("profile/" + UUID.randomUUID() + "/" + fileName, VALIDITY);
+    public UploadUrl forProfile(long userId, String fileName) {
+        return storage.presignUpload(ImageUploadKey.PROFILE.create(userId, fileName), VALIDITY);
     }
 
     @Override
-    public List<UploadUrl> forAuction(List<String> fileNames) {
+    public List<UploadUrl> forAuction(long userId, List<String> fileNames) {
         return fileNames.stream()
-                .map(fileName -> "auction/" + UUID.randomUUID() + "/" + fileName.hashCode())
+                .map(fileName -> ImageUploadKey.AUCTION.create(userId, Integer.toString(fileName.hashCode())))
                 .map(objectKey -> storage.presignUpload(objectKey, VALIDITY))
                 .toList();
     }

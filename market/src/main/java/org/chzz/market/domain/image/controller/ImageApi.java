@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
+import org.chzz.market.common.config.LoginUser;
 import org.chzz.market.domain.image.dto.response.CreatePresignedUrlResponse;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -23,7 +24,7 @@ public interface ImageApi {
     @ApiResponses(value = {
 
     })
-    public ResponseEntity<CreatePresignedUrlResponse> createProfileImagePresignedUrl(@RequestBody String fileName);
+    public ResponseEntity<CreatePresignedUrlResponse> createProfileImagePresignedUrl(@LoginUser Long userId, @RequestBody String fileName);
 
     @Operation(
             summary = "경매 이미지들을 업로드하기 위한 인증 url 발급",
@@ -36,6 +37,6 @@ public interface ImageApi {
     @ApiResponses(value = {
 
     })
-    public ResponseEntity<List<CreatePresignedUrlResponse>> createAuctionPresignedUrls(
-            @RequestBody List<String> requests);
+    ResponseEntity<List<CreatePresignedUrlResponse>> createAuctionPresignedUrls(
+            @LoginUser Long userId, @RequestBody List<String> requests);
 }

@@ -11,6 +11,7 @@ import org.chzz.market.domain.auction.error.AuctionErrorCode;
 import org.chzz.market.domain.auction.error.AuctionException;
 import org.chzz.market.domain.auction.repository.AuctionRepository;
 import org.chzz.market.domain.image.service.ObjectKeyValidator;
+import org.chzz.market.image.model.ImageUploadKey;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,7 +42,7 @@ public class AuctionModifyService {
         // 경매 정보 업데이트
         auction.update(request);
 
-        request.getObjectKeyBuffer().values().forEach(objectKeyValidator::validate);
+        request.getObjectKeyBuffer().values().forEach(key -> objectKeyValidator.validate(ImageUploadKey.AUCTION, userId, key));
 
         // 이미지 업데이트 이벤트
         AuctionImageUpdateEvent event = new AuctionImageUpdateEvent(auction, request.getImageSequence(),

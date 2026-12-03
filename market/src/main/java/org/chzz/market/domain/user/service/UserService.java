@@ -8,7 +8,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.chzz.market.domain.auction.entity.AuctionStatus;
 import org.chzz.market.domain.auction.repository.AuctionQueryRepository;
 import org.chzz.market.domain.auction.repository.AuctionRepository;
+import org.chzz.market.domain.image.service.ObjectKeyValidator;
 import org.chzz.market.domain.image.service.PublicImageLinks;
+import org.chzz.market.image.model.ImageUploadKey;
 import org.chzz.market.domain.user.dto.request.UpdateUserProfileRequest;
 import org.chzz.market.domain.user.dto.request.UserCreateRequest;
 import org.chzz.market.domain.user.dto.response.NicknameAvailabilityResponse;
@@ -27,6 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class UserService {
     private final UserRepository userRepository;
+    private final ObjectKeyValidator objectKeyValidator;
     private final AuctionRepository auctionRepository;
     private final AuctionQueryRepository auctionQueryRepository;
     @Value("${chzz.storage.public-base-url}")
@@ -88,7 +91,7 @@ public class UserService {
                 .ifPresent(user -> {
                     throw new UserException(NICKNAME_DUPLICATION);
                 });
-        String profileImageUrl = handleProfileImage(request.getObjectKey(), request.getUseDefaultImage(),
+        String profileImageUrl = handleProfileImage(userId, request.getObjectKey(), request.getUseDefaultImage(),
                 existingUser.getProfileImageUrl());
         existingUser.updateProfile(request, profileImageUrl);
     }
@@ -96,13 +99,14 @@ public class UserService {
     /**
      * 회원 프로필 이미지 변경
      */
-    private String handleProfileImage(String objectKey, Boolean useDefaultImage, String currentProfileImageUrl) {
+    private String handleProfileImage(long userId, String objectKey, Boolean useDefaultImage, String currentProfileImageUrl) {
         if (Boolean.TRUE.equals(useDefaultImage)) {
             return null;
         }
         if (objectKey == null || objectKey.isBlank()) {
             return currentProfileImageUrl;
         }
+        objectKeyValidator.validate(ImageUploadKey.PROFILE, userId, objectKey);
         return PublicImageLinks.create(publicBaseUrl, objectKey);
     }
 }

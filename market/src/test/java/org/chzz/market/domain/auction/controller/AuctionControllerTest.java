@@ -2,8 +2,6 @@ package org.chzz.market.domain.auction.controller;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
@@ -42,7 +40,6 @@ class AuctionControllerTest extends AuthenticatedRequestTest {
                 AuctionRegisterType.PRE_REGISTER,
                 List.of("A","B","C"));
         String req = objectMapper.writeValueAsString(request);
-        doNothing().when(objectKeyValidator).validate(anyString());
 
         // when
         mockMvc.perform(post("/api/v1/auctions")

@@ -4,7 +4,7 @@ import java.util.List;
 import org.chzz.market.image.model.UploadUrl;
 
 public interface CreateImageUploadUrls {
-    UploadUrl forProfile(String fileName);
+    UploadUrl forProfile(long userId, String fileName);
 
-    List<UploadUrl> forAuction(List<String> fileNames);
+    List<UploadUrl> forAuction(long userId, List<String> fileNames);
 }

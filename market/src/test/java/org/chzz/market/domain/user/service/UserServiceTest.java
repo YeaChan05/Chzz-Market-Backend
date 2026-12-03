@@ -10,6 +10,7 @@ import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.when;
 
 import java.util.Optional;
+import org.chzz.market.domain.image.service.ObjectKeyValidator;
 import org.chzz.market.domain.user.dto.request.UpdateUserProfileRequest;
 import org.chzz.market.domain.user.dto.request.UserCreateRequest;
 import org.chzz.market.domain.user.dto.response.NicknameAvailabilityResponse;
@@ -34,6 +35,9 @@ import org.springframework.test.util.ReflectionTestUtils;
 class UserServiceTest {
     @Mock
     private UserRepository userRepository;
+
+    @Mock
+    private ObjectKeyValidator objectKeyValidator;
 
     @InjectMocks
     private UserService userService;
