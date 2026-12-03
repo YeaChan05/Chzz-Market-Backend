@@ -1,5 +1,6 @@
 package org.chzz.market.domain.oauth2.service;
 
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.chzz.market.domain.user.entity.User.ProviderType;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -10,11 +11,11 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class SocialLoginServiceFactory {
     private final KakaoSocialLoginService kakaoSocialLoginService;
-    private final NaverSocialLoginService naverSocialLoginService;
+    private final Optional<NaverSocialLoginService> naverSocialLoginService;
 
-    public SocialLoginService getService(ProviderType providerType) {
+    public Optional<? extends SocialLoginService> findService(ProviderType providerType) {
         return switch (providerType) {
-            case KAKAO -> kakaoSocialLoginService;
+            case KAKAO -> Optional.of(kakaoSocialLoginService);
             case NAVER -> naverSocialLoginService;
         };
     }

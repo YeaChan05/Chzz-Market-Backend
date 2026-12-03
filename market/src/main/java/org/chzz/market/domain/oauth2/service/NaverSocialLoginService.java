@@ -19,7 +19,8 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.util.UriComponentsBuilder;
 
 @Service
-@ConditionalOnProperty(prefix = "chzz.oauth2", name = "enabled", havingValue = "true", matchIfMissing = true)
+@ConditionalOnProperty(prefix = "chzz.oauth2", name = {"enabled", "naver-enabled"},
+        havingValue = "true", matchIfMissing = true)
 @RequiredArgsConstructor
 @Slf4j
 public class NaverSocialLoginService implements SocialLoginService {
