@@ -2,15 +2,19 @@ package org.chzz.market.domain.bid.controller;
 
 import static org.springframework.http.HttpStatus.CREATED;
 
+import static org.chzz.market.domain.bid.error.BidErrorCode.BIDDING_UNAVAILABLE;
+
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.chzz.market.common.config.LoginUser;
 import org.chzz.market.domain.auction.entity.AuctionStatus;
 import org.chzz.market.domain.bid.dto.request.BidCreateRequest;
 import org.chzz.market.domain.bid.dto.response.BiddingRecord;
+import org.chzz.market.domain.bid.error.BidException;
 import org.chzz.market.domain.bid.service.BidCancelService;
 import org.chzz.market.domain.bid.service.BidCreateService;
 import org.chzz.market.domain.bid.service.BidLookupService;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -31,6 +35,9 @@ public class BidController implements BidApi {
     private final BidLookupService bidLookupService;
     private final BidCreateService bidCreateService;
     private final BidCancelService bidCancelService;
+
+    @Value("${chzz.payment.enabled:true}")
+    private boolean paymentEnabled;
 
     /**
      * 나의 입찰 목록 조회
@@ -57,6 +64,9 @@ public class BidController implements BidApi {
     @PostMapping
     public ResponseEntity<Void> createBid(@Valid @RequestBody BidCreateRequest bidCreateRequest,
                                           @LoginUser Long userId) {
+        if (!paymentEnabled) {
+            throw new BidException(BIDDING_UNAVAILABLE);
+        }
         bidCreateService.create(bidCreateRequest, userId);
         return ResponseEntity.status(CREATED).build();
     }

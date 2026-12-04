@@ -528,11 +528,14 @@ public class AuctionQueryRepository {
                                 AuctionBidDetail.class,
                                 auction.id,
                                 auction.bidCount,
-                                bid.id.isNotNull()
+                                bid.id.isNotNull(),
+                                timeRemaining().longValue().coalesce(0L)
                         )
                 )
                 .from(auction)
-                .leftJoin(bid).on(bid.auctionId.eq(auction.id).and(bidderIdEq(userId)).and(bid.status.eq(ACTIVE)))
+                .leftJoin(bid).on(bid.auctionId.eq(auction.id)
+                        .and(userId == null ? bid.id.isNull() : bid.bidderId.eq(userId))
+                        .and(bid.status.eq(ACTIVE)))
                 .where(auction.id.in(auctionIds))
                 .fetch();
     }

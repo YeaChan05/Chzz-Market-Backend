@@ -85,10 +85,10 @@ public class AuctionSearchService {
         Map<Long, AuctionBidDetail> auctionBidDetails = auctionQueryRepository.findAuctionBidDetailsByAuctionIds(
                 auctionIds, userId).stream().collect(Collectors.toMap(AuctionBidDetail::auctionId, dto -> dto));
 
-        return auctionDocuments.stream().map(auctionDocument -> {
-            AuctionBidDetail auctionBidDetail = auctionBidDetails.getOrDefault(auctionDocument.getAuctionId(),
-                    new AuctionBidDetail(userId, 0L, false));
-            return new OfficialAuctionResponse(auctionDocument, auctionBidDetail, userId);
-        }).toList();
+        return auctionDocuments.stream()
+                .filter(auctionDocument -> auctionBidDetails.containsKey(auctionDocument.getAuctionId()))
+                .map(auctionDocument -> new OfficialAuctionResponse(auctionDocument,
+                        auctionBidDetails.get(auctionDocument.getAuctionId()), userId))
+                .toList();
     }
 }

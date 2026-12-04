@@ -3,6 +3,7 @@ package org.chzz.market.domain.bid.error;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.HttpStatus.FORBIDDEN;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
+import static org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE;
 
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
@@ -19,7 +20,8 @@ public enum BidErrorCode implements ErrorCode {
     BID_SAME_AS_PREVIOUS(BAD_REQUEST, "이전 입찰금액과 동일한 금액으로 입찰할 수 없습니다."),
     BID_ALREADY_CANCELLED(BAD_REQUEST, "해당 입찰은 이미 취소되었습니다."),
     BID_BY_OWNER(FORBIDDEN, "경매 등록자는 입찰할 수 없습니다."),
-    BID_NOT_ACCESSIBLE(FORBIDDEN, "해당 입찰에 접근할 수 없습니다.");
+    BID_NOT_ACCESSIBLE(FORBIDDEN, "해당 입찰에 접근할 수 없습니다."),
+    BIDDING_UNAVAILABLE(SERVICE_UNAVAILABLE, "결제 점검 중으로 입찰할 수 없습니다.");
 
     private final HttpStatus httpStatus;
     private final String message;

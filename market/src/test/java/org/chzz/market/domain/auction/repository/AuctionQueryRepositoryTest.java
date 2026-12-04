@@ -6,6 +6,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import org.chzz.market.common.CustomSpringBootTest;
+import org.chzz.market.domain.auction.dto.AuctionBidDetail;
 import org.chzz.market.domain.auction.dto.response.EndedAuctionResponse;
 import org.chzz.market.domain.auction.dto.response.LostAuctionResponse;
 import org.chzz.market.domain.auction.dto.response.OfficialAuctionDetailResponse;
@@ -96,6 +97,35 @@ class AuctionQueryRepositoryTest {
                 .build();
         bidRepository.save(bid);
         return bid;
+    }
+
+    @Test
+    void 검색용_경매_정보는_DB_마감시간을_사용하고_비로그인_입찰_여부는_거짓이다() {
+        // given
+        Auction auction = auctionRepository.save(Auction.builder()
+                .seller(seller)
+                .name("경매 상품")
+                .description("마감 시간이 설정된 상품")
+                .status(AuctionStatus.PROCEEDING)
+                .category(Category.ELECTRONICS)
+                .minPrice(1000)
+                .endDateTime(LocalDateTime.now().plusHours(1))
+                .build());
+        createBid(user, auction, 1500L, BidStatus.ACTIVE);
+        createBid(user1, auction, 2000L, BidStatus.ACTIVE);
+
+        // when
+        List<AuctionBidDetail> anonymous = auctionQueryRepository.findAuctionBidDetailsByAuctionIds(
+                List.of(auction.getId()), null);
+        List<AuctionBidDetail> participant = auctionQueryRepository.findAuctionBidDetailsByAuctionIds(
+                List.of(auction.getId()), user.getId());
+
+        // then
+        assertThat(anonymous).singleElement().satisfies(detail -> {
+            assertThat(detail.timeRemaining()).isBetween(3500L, 3600L);
+            assertThat(detail.isParticipated()).isFalse();
+        });
+        assertThat(participant).singleElement().satisfies(detail -> assertThat(detail.isParticipated()).isTrue());
     }
 
     private Order createOrder(Auction auction, User buyer, Long amount) {
