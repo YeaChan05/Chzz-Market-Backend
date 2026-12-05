@@ -1,13 +1,19 @@
 package org.chzz.market.domain.auction.repository;
 
+import jakarta.persistence.LockModeType;
 import java.util.Optional;
 import org.chzz.market.domain.auction.entity.Auction;
 import org.chzz.market.domain.auction.entity.AuctionStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
 public interface AuctionRepository extends JpaRepository<Auction, Long> {
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select auction from Auction auction where auction.id = :auctionId")
+    Optional<Auction> findForPayment(Long auctionId);
+
     @Query("SELECT a.status FROM Auction a WHERE a.id = :auctionId")
     Optional<AuctionStatus> findAuctionStatusById(Long auctionId);
 

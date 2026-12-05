@@ -1,83 +1,54 @@
 package org.chzz.market.domain.payment.service;
 
-
 import java.lang.reflect.InvocationTargetException;
-import lombok.Getter;
-import org.chzz.market.domain.payment.dto.request.ApprovalRequest;
+import java.time.Duration;
+import java.util.Map;
+import java.util.Optional;
 import org.chzz.market.domain.payment.dto.response.TossPaymentResponse;
-import org.chzz.market.domain.payment.error.TossPaymentErrorCode;
-import org.chzz.market.domain.payment.error.TossPaymentException;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpMethod;
-import org.springframework.http.MediaType;
+import org.chzz.market.domain.payment.entity.PaymentApprovalAttempt;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.client.WebClient;
-import org.springframework.web.reactive.function.client.WebClient.RequestBodySpec;
 import org.springframework.web.reactive.function.client.WebClientResponseException;
-
+import reactor.core.publisher.Mono;
 
 @Component
 @ConditionalOnProperty(prefix = "chzz.payment", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class PaymentClient {
+    private static final String PAYMENTS_URL = "https://api.tosspayments.com/v1/payments";
+    private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(5);
     private final WebClient webClient;
     private final String authorizationHeader;
 
     public PaymentClient(WebClient webClient, PaymentAuthorizationHeaderProvider.Factory providerFactory)
             throws InvocationTargetException, NoSuchMethodException, InstantiationException, IllegalAccessException {
         this.webClient = webClient;
-        TossAuthorizationHeaderProvider provider = providerFactory.create(TossAuthorizationHeaderProvider.class);
-        this.authorizationHeader = provider.getAuthorizationHeader();
-
+        this.authorizationHeader = providerFactory.create(TossAuthorizationHeaderProvider.class).getAuthorizationHeader();
     }
 
-    public TossPaymentResponse confirmPayment(ApprovalRequest request) {
-        return paymentGatewayRequest(TossApiEndpoint.APPROVAL)
-                .bodyValue(request)
+    public TossPaymentResponse confirmPayment(PaymentApprovalAttempt attempt) {
+        return webClient.post()
+                .uri(PAYMENTS_URL + "/confirm")
+                .header(HttpHeaders.AUTHORIZATION, authorizationHeader)
+                .header("Idempotency-Key", attempt.getOrderNo())
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(Map.of("paymentKey", attempt.getPaymentKey(), "orderId", attempt.getOrderNo(),
+                        "amount", attempt.getAmount()))
                 .retrieve()
                 .bodyToMono(TossPaymentResponse.class)
-                .doOnError(throwable -> {
-                    WebClientResponseException exception = (WebClientResponseException) throwable;
-                    throw new TossPaymentException(TossPaymentErrorCode.from(exception));
-                })
-                .block();
+                .blockOptional(REQUEST_TIMEOUT)
+                .orElseThrow(() -> new IllegalStateException("결제 승인 응답이 비어 있습니다."));
     }
 
-    public Boolean isValidOrderId(String orderId) {
-        TossApiEndpoint.CHECK.addPathValue(orderId);
-        return paymentGatewayRequest(TossApiEndpoint.CHECK)
-                .retrieve()
-                .toBodilessEntity()
-                .doOnSuccess(voidResponseEntity -> voidResponseEntity.getStatusCode().is2xxSuccessful())
-                .thenReturn(Boolean.FALSE)//존재하는 경우 FALSE를 반환해 사용 불가능한 orderId임을 알림
-                .onErrorReturn(Boolean.TRUE)// 존재하지 않는경우 사용 가능한것으로 판단하여 TRUE 반환
-                .block();
-
-    }
-
-    private RequestBodySpec paymentGatewayRequest(TossApiEndpoint endpoint) {
-        return webClient.method(endpoint.getHttpMethod())
-                .uri(endpoint.getPath())
+    public Optional<TossPaymentResponse> findPayment(String paymentKey) {
+        return webClient.get()
+                .uri(PAYMENTS_URL + "/{paymentKey}", paymentKey)
                 .header(HttpHeaders.AUTHORIZATION, authorizationHeader)
-                .contentType(MediaType.APPLICATION_JSON);
-    }
-
-    @Getter
-    private enum TossApiEndpoint {
-        APPROVAL("payments/confirm", HttpMethod.POST),
-        CHECK("payments/orders/",HttpMethod.GET);
-
-        private static final String ROOT_PATH = "https://api.tosspayments.com/v1/";
-        private String path;
-        private final HttpMethod httpMethod;
-
-        TossApiEndpoint(String path, HttpMethod httpMethod) {
-            this.path = ROOT_PATH.concat(path);
-            this.httpMethod = httpMethod;
-        }
-
-        public void addPathValue(String orderId) {
-            this.path+="/"+orderId;
-        }
+                .retrieve()
+                .bodyToMono(TossPaymentResponse.class)
+                .onErrorResume(WebClientResponseException.NotFound.class, ignored -> Mono.empty())
+                .blockOptional(REQUEST_TIMEOUT);
     }
 }

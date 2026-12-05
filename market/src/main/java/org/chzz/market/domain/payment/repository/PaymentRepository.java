@@ -1,10 +1,11 @@
 package org.chzz.market.domain.payment.repository;
 
 import java.util.List;
+import java.util.Optional;
 import org.chzz.market.domain.payment.entity.Payment;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface PaymentRepository extends JpaRepository<Payment, Long> {
-    Boolean existsByOrderNo(String orderId);
+    Optional<Payment> findByOrderNo(String orderId);
     List<Payment> findByPayerIdAndAuctionId(Long payerId, Long auctionId);
 }
