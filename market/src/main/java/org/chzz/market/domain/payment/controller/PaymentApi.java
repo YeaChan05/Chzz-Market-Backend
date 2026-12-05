@@ -16,5 +16,5 @@ public interface PaymentApi {
     public ResponseEntity<ApprovalResponse> approvePayment(Long userId, @Valid ApprovalRequest request);
 
     @Operation(summary = "주문 ID 생성")
-    public ResponseEntity<Map<String, String>> createOrderId();
+    public ResponseEntity<Map<String, String>> createOrderId(Long userId, Long auctionId);
 }

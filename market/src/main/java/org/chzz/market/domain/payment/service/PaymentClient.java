@@ -1,11 +1,13 @@
 package org.chzz.market.domain.payment.service;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import java.lang.reflect.InvocationTargetException;
 import java.time.Duration;
 import java.util.Map;
 import java.util.Optional;
 import org.chzz.market.domain.payment.dto.response.TossPaymentResponse;
 import org.chzz.market.domain.payment.entity.PaymentApprovalAttempt;
+import org.chzz.market.domain.payment.entity.Status;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -38,8 +40,30 @@ public class PaymentClient {
                         "amount", attempt.getAmount()))
                 .retrieve()
                 .bodyToMono(TossPaymentResponse.class)
+                .onErrorResume(WebClientResponseException.class, error -> declinedApproval(attempt, error))
                 .blockOptional(REQUEST_TIMEOUT)
                 .orElseThrow(() -> new IllegalStateException("결제 승인 응답이 비어 있습니다."));
+    }
+
+    private Mono<TossPaymentResponse> declinedApproval(PaymentApprovalAttempt attempt, WebClientResponseException error) {
+        if (!error.getStatusCode().is4xxClientError()) return Mono.error(error);
+
+        JsonNode body = error.getResponseBodyAs(JsonNode.class);
+        String code = body == null ? "" : body.path("code").asText();
+        Status status = switch (code) {
+            case "REJECT_CARD_PAYMENT", "REJECT_CARD_COMPANY", "REJECT_ACCOUNT_PAYMENT" -> Status.ABORTED;
+            case "NOT_FOUND_PAYMENT_SESSION" -> Status.EXPIRED;
+            default -> null;
+        };
+        if (status == null) return Mono.error(error);
+
+        TossPaymentResponse declined = new TossPaymentResponse();
+        declined.setOrderId(attempt.getOrderNo());
+        declined.setPaymentKey(attempt.getPaymentKey());
+        declined.setTotalAmount(attempt.getAmount());
+        declined.setCurrency("KRW");
+        declined.setStatus(status);
+        return Mono.just(declined);
     }
 
     public Optional<TossPaymentResponse> findPayment(String paymentKey) {

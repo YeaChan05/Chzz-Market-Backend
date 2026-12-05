@@ -13,7 +13,11 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.transaction.annotation.Transactional;
 
 public interface PaymentApprovalAttemptRepository extends JpaRepository<PaymentApprovalAttempt, String> {
-    Optional<PaymentApprovalAttempt> findByAuctionId(Long auctionId);
+    @Query("select attempt.auctionId from PaymentApprovalAttempt attempt where attempt.orderNo = :orderNo")
+    Optional<Long> findAuctionId(String orderNo);
+
+    Optional<PaymentApprovalAttempt> findByAuctionIdAndCheckoutStateIn(Long auctionId,
+            List<PaymentApprovalAttempt.CheckoutState> states);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select attempt from PaymentApprovalAttempt attempt where attempt.orderNo = :orderNo")
@@ -21,13 +25,14 @@ public interface PaymentApprovalAttemptRepository extends JpaRepository<PaymentA
 
     @Query("""
             select attempt.orderNo from PaymentApprovalAttempt attempt
-            where attempt.nextCheckAt <= :now
+            where attempt.checkoutState = :state
+            and attempt.nextCheckAt <= :now
             order by attempt.nextCheckAt
             """)
-    List<String> findDueApprovals(Instant now, Pageable pageable);
+    List<String> findDueApprovals(PaymentApprovalAttempt.CheckoutState state, Instant now, Pageable pageable);
 
     @Modifying
     @Transactional
-    @Query("update PaymentApprovalAttempt attempt set attempt.nextCheckAt = :nextCheckAt where attempt.orderNo = :orderNo")
+    @Query("update PaymentApprovalAttempt attempt set attempt.nextCheckAt = :nextCheckAt where attempt.orderNo = :orderNo and attempt.nextCheckAt is not null")
     void defer(String orderNo, Instant nextCheckAt);
 }

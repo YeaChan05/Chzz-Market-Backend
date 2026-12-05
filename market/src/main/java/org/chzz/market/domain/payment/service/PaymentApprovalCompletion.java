@@ -1,6 +1,8 @@
 package org.chzz.market.domain.payment.service;
 
 import static org.chzz.market.domain.payment.error.PaymentErrorCode.APPROVAL_MISMATCH;
+import static org.chzz.market.domain.payment.error.PaymentErrorCode.APPROVAL_PENDING;
+import static org.chzz.market.domain.payment.entity.PaymentApprovalAttempt.CheckoutState.ISSUED;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -36,13 +38,12 @@ public class PaymentApprovalCompletion {
 
     @Transactional
     public Optional<ApprovalResponse> complete(String orderNo, Long expectedBuyerId) {
-        return attempts.findForCompletion(orderNo)
+        return attempts.findAuctionId(orderNo)
+                .flatMap(auctions::findForPayment)
+                .flatMap(auction -> attempts.findForCompletion(orderNo))
                 .filter(attempt -> expectedBuyerId == null || attempt.getBuyerId().equals(expectedBuyerId))
-                .map(this::complete)
-                .or(() -> payments.findByOrderNo(orderNo)
-                        .filter(Payment::isPaymentDone)
-                        .filter(payment -> expectedBuyerId == null || payment.getPayer().getId().equals(expectedBuyerId))
-                        .map(ApprovalResponse::of));
+                .filter(attempt -> attempt.getCheckoutState() != ISSUED)
+                .map(attempt -> attempt.isTerminal() ? attempt.replay() : complete(attempt));
     }
 
     private ApprovalResponse complete(PaymentApprovalAttempt attempt) {
@@ -50,8 +51,7 @@ public class PaymentApprovalCompletion {
         if (remote != null) verify(attempt, remote);
         if (remote == null || remote.getStatus() == Status.READY || remote.getStatus() == Status.IN_PROGRESS) {
             if (Instant.now().isAfter(attempt.getCreatedAt().plus(APPROVAL_WINDOW_WITH_GRACE))) {
-                attempts.delete(attempt);
-                return ApprovalResponse.builder().orderId(attempt.getOrderNo()).status(Status.EXPIRED.name()).build();
+                throw new PaymentException(APPROVAL_PENDING);
             }
             remote = paymentClient.confirmPayment(attempt);
             verify(attempt, remote);
@@ -62,9 +62,11 @@ public class PaymentApprovalCompletion {
                 Payment payment = payments.save(Payment.of(users.getReferenceById(attempt.getBuyerId()), remote,
                         auctions.getReferenceById(attempt.getAuctionId())));
                 orders.save(attempt.createOrder(payment));
-                attempts.delete(attempt);
+                return attempt.finish(remote);
             }
-            case CANCELED, PARTIAL_CANCELED, ABORTED, EXPIRED -> attempts.delete(attempt);
+            case CANCELED, PARTIAL_CANCELED, ABORTED, EXPIRED -> {
+                return attempt.finish(remote);
+            }
             case READY, IN_PROGRESS, WAITING_FOR_DEPOSIT -> { }
         }
         return ApprovalResponse.of(remote);

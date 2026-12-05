@@ -1,5 +1,7 @@
 package org.chzz.market.domain.payment.service;
 
+import static org.chzz.market.domain.payment.entity.PaymentApprovalAttempt.CheckoutState.PROCESSING;
+
 import java.time.Instant;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -19,7 +21,7 @@ public class PaymentApprovalRecovery {
 
     @Scheduled(fixedDelay = 30_000, scheduler = "paymentRecoveryScheduler")
     public void reconcile() {
-        for (String orderNo : attempts.findDueApprovals(Instant.now(), PageRequest.of(0, 10))) {
+        for (String orderNo : attempts.findDueApprovals(PROCESSING, Instant.now(), PageRequest.of(0, 10))) {
             try {
                 completion.complete(orderNo, null);
             } catch (RuntimeException error) {

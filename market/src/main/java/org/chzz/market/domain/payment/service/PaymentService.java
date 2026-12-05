@@ -1,6 +1,5 @@
 package org.chzz.market.domain.payment.service;
 
-import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.chzz.market.domain.payment.dto.request.ApprovalRequest;
 import org.chzz.market.domain.payment.dto.response.ApprovalResponse;
@@ -28,7 +27,7 @@ public class PaymentService {
         });
     }
 
-    public String createOrderId() {
-        return UUID.randomUUID().toString();
+    public String createOrderId(Long userId, Long auctionId) {
+        return reservation.issueOrder(userId, auctionId);
     }
 }

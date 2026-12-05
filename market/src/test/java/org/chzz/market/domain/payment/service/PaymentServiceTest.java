@@ -11,6 +11,11 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.Instant;
+import java.time.ZonedDateTime;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.Optional;
 import java.util.UUID;
 import org.chzz.market.common.CustomSpringBootTest;
@@ -72,7 +77,7 @@ class PaymentServiceTest {
                 .winnerId(buyer.getId()).status(AuctionStatus.ENDED).minPrice(1000).build());
         bids.save(Bid.builder().auctionId(auction.getId()).bidderId(buyer.getId())
                 .amount(2000L).status(Bid.BidStatus.ACTIVE).build());
-        request = new ApprovalRequest(UUID.randomUUID().toString(), UUID.randomUUID().toString(),
+        request = new ApprovalRequest(service.createOrderId(buyer.getId(), auction.getId()), UUID.randomUUID().toString(),
                 2000L, auction.getId(), new ShippingAddressRequest(newAddress(buyer).getId(), "문 앞"));
     }
 
@@ -90,7 +95,8 @@ class PaymentServiceTest {
                 .isInstanceOf(DeliveryException.class);
 
         verifyNoInteractions(gateway);
-        assertThat(attempts.findByAuctionId(auction.getId())).isEmpty();
+        assertThat(attempts.findById(request.orderId()).orElseThrow().getCheckoutState())
+                .isEqualTo(org.chzz.market.domain.payment.entity.PaymentApprovalAttempt.CheckoutState.ISSUED);
     }
 
     @Test
@@ -116,7 +122,8 @@ class PaymentServiceTest {
         recovery.reconcile();
 
         assertThat(service.approval(buyer.getId(), request).status()).isEqualTo(Status.DONE.name());
-        assertThat(attempts.findById(request.orderId())).isEmpty();
+        assertThat(attempts.findById(request.orderId()).orElseThrow().getCheckoutState())
+                .isEqualTo(org.chzz.market.domain.payment.entity.PaymentApprovalAttempt.CheckoutState.DONE);
         assertThat(orders.findAll().stream().filter(order -> order.getOrderNo().equals(request.orderId())))
                 .singleElement().satisfies(order -> {
                     assertThat(order.getAmount()).isEqualTo(2000L);
@@ -124,6 +131,86 @@ class PaymentServiceTest {
                     assertThat(order.getDeliveryMemo()).isEqualTo("문 앞");
                 });
         verify(gateway, times(1)).confirmPayment(any());
+    }
+
+    @Test
+    void 같은_주문번호를_다른_경매에_쓸_수_없다() {
+        Auction other = auctions.save(Auction.builder()
+                .seller(seller).name("다른 카메라").description("낙찰 상품").category(Category.ELECTRONICS)
+                .winnerId(buyer.getId()).status(AuctionStatus.ENDED).minPrice(1000).build());
+        bids.save(Bid.builder().auctionId(other.getId()).bidderId(buyer.getId())
+                .amount(2000L).status(Bid.BidStatus.ACTIVE).build());
+        ApprovalRequest wrongAuction = new ApprovalRequest(request.orderId(), UUID.randomUUID().toString(),
+                request.amount(), other.getId(), request.shippingAddressRequest());
+
+        assertThatThrownBy(() -> service.approval(buyer.getId(), wrongAuction)).isInstanceOf(PaymentException.class);
+        assertThat(attempts.findById(request.orderId()).orElseThrow().getAuctionId()).isEqualTo(auction.getId());
+        verifyNoInteractions(gateway);
+    }
+
+    @Test
+    void 실패_결과를_보존하고_다른_내용의_재시도를_거절한다() {
+        TossPaymentResponse failed = gatewayResponse(Status.ABORTED);
+        when(gateway.findPayment(request.paymentKey())).thenReturn(Optional.of(failed));
+
+        var first = service.approval(buyer.getId(), request);
+        assertThat(first.status()).isEqualTo("ABORTED");
+        assertThat(service.approval(buyer.getId(), request)).isEqualTo(first);
+
+        ApprovalRequest changed = new ApprovalRequest(request.orderId(), request.paymentKey(),
+                request.amount(), request.auctionId(), new ShippingAddressRequest(newAddress(buyer).getId(), "다른 메모"));
+        assertThatThrownBy(() -> service.approval(buyer.getId(), changed)).isInstanceOf(PaymentException.class);
+        verify(gateway, times(1)).findPayment(request.paymentKey());
+        assertThat(payments.findByOrderNo(request.orderId())).isEmpty();
+        assertThat(service.createOrderId(buyer.getId(), auction.getId())).isNotEqualTo(request.orderId());
+    }
+
+    @Test
+    void 같은_경매의_동시_승인은_응답을_재사용하고_하나의_주문만_남긴다() throws Exception {
+        TossPaymentResponse approved = gatewayResponse(Status.DONE);
+        String alternativeOrder = service.createOrderId(buyer.getId(), auction.getId());
+        when(gateway.findPayment(request.paymentKey())).thenReturn(Optional.empty());
+        var confirming = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        when(gateway.confirmPayment(any())).thenAnswer(call -> {
+            confirming.countDown();
+            if (!release.await(5, TimeUnit.SECONDS)) throw new IllegalStateException("approval timeout");
+            return approved;
+        });
+        ApprovalRequest independent = new ApprovalRequest(alternativeOrder,
+                UUID.randomUUID().toString(), request.amount(), auction.getId(), request.shippingAddressRequest());
+        var workers = Executors.newFixedThreadPool(3);
+        try {
+            var first = workers.submit(() -> service.approval(buyer.getId(), request));
+            assertThat(confirming.await(5, TimeUnit.SECONDS)).isTrue();
+            var repeated = workers.submit(() -> service.approval(buyer.getId(), request));
+            var different = workers.submit(() -> service.approval(buyer.getId(), independent));
+            release.countDown();
+            assertThat(repeated.get(5, TimeUnit.SECONDS)).isEqualTo(first.get(5, TimeUnit.SECONDS));
+            assertThatThrownBy(() -> different.get(5, TimeUnit.SECONDS))
+                    .isInstanceOf(ExecutionException.class).hasCauseInstanceOf(PaymentException.class);
+            assertThat(payments.findByPayerIdAndAuctionId(buyer.getId(), auction.getId())).hasSize(1);
+            assertThat(orders.findAll().stream().filter(order -> order.getOrderNo().equals(request.orderId())))
+                    .hasSize(1);
+            verify(gateway, times(1)).confirmPayment(any());
+        } finally {
+            release.countDown();
+            workers.shutdownNow();
+        }
+    }
+
+    private TossPaymentResponse gatewayResponse(Status status) {
+        TossPaymentResponse response = new TossPaymentResponse();
+        response.setOrderId(request.orderId());
+        response.setPaymentKey(request.paymentKey());
+        response.setTotalAmount(request.amount());
+        response.setCurrency("KRW");
+        response.setStatus(status);
+        response.setMethod(PaymentMethod.CARD);
+        response.setOrderName("테스트 경매");
+        response.setType("NORMAL");
+        if (status == Status.DONE) response.setApprovedAt(ZonedDateTime.parse("2026-12-05T12:00:01+09:00"));
+        return response;
     }
 
     private User newUser() {

@@ -12,6 +12,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -31,8 +32,8 @@ public class PaymentController implements PaymentApi {
 
     @Override
     @PostMapping("/order-id")
-    public ResponseEntity<Map<String, String>> createOrderId() { // TODO: 낙찰자에 한해서 호출 가능 API로 변경
-        String orderId = paymentService.createOrderId();
+    public ResponseEntity<Map<String, String>> createOrderId(@LoginUser Long userId, @RequestParam Long auctionId) {
+        String orderId = paymentService.createOrderId(userId, auctionId);
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("orderId", orderId));
     }
 }
