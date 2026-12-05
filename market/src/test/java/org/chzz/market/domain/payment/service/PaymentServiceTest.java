@@ -166,6 +166,18 @@ class PaymentServiceTest {
     }
 
     @Test
+    void 일부_취소는_미결제로_간주하지_않고_새로운_결제를_막는다() {
+        when(gateway.findPayment(request.paymentKey()))
+                .thenReturn(Optional.of(gatewayResponse(Status.PARTIAL_CANCELED)));
+
+        assertThatThrownBy(() -> service.approval(buyer.getId(), request)).isInstanceOf(PaymentException.class);
+        assertThatThrownBy(() -> service.createOrderId(buyer.getId(), auction.getId())).isInstanceOf(PaymentException.class);
+        assertThat(attempts.findById(request.orderId()).orElseThrow().getCheckoutState())
+                .isEqualTo(org.chzz.market.domain.payment.entity.PaymentApprovalAttempt.CheckoutState.PROCESSING);
+        assertThat(payments.findByOrderNo(request.orderId())).isEmpty();
+    }
+
+    @Test
     void 같은_경매의_동시_승인은_응답을_재사용하고_하나의_주문만_남긴다() throws Exception {
         TossPaymentResponse approved = gatewayResponse(Status.DONE);
         String alternativeOrder = service.createOrderId(buyer.getId(), auction.getId());

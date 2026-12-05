@@ -64,9 +64,10 @@ public class PaymentApprovalCompletion {
                 orders.save(attempt.createOrder(payment));
                 return attempt.finish(remote);
             }
-            case CANCELED, PARTIAL_CANCELED, ABORTED, EXPIRED -> {
+            case CANCELED, ABORTED, EXPIRED -> {
                 return attempt.finish(remote);
             }
+            case PARTIAL_CANCELED -> throw new PaymentException(APPROVAL_PENDING);
             case READY, IN_PROGRESS, WAITING_FOR_DEPOSIT -> { }
         }
         return ApprovalResponse.of(remote);
