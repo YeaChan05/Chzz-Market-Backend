@@ -16,6 +16,7 @@ import org.chzz.market.domain.auction.service.AuctionWonService;
 import org.chzz.market.domain.bid.dto.response.BidInfoResponse;
 import org.chzz.market.domain.bid.service.BidLookupService;
 import org.chzz.market.domain.like.service.LikeUpdateService;
+import org.chzz.market.domain.auction.service.AuctionStartAvailability;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -40,6 +41,8 @@ public class AuctionDetailController implements AuctionDetailApi {
     private final AuctionWonService auctionWonService;
     private final BidLookupService bidLookupService;
     private final LikeUpdateService likeUpdateService;
+
+    private final AuctionStartAvailability auctionStartAvailability;
 
     @Override
     @GetMapping
@@ -67,6 +70,7 @@ public class AuctionDetailController implements AuctionDetailApi {
     @PostMapping("/start")
     public ResponseEntity<Void> startAuction(@LoginUser Long userId,
                                              @PathVariable Long auctionId) {
+        auctionStartAvailability.requireAvailable();
         auctionStartService.start(userId, auctionId);
         return ResponseEntity.ok().build();
     }

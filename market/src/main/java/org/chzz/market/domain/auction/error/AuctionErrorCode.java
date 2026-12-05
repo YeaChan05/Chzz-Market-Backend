@@ -26,6 +26,7 @@ public enum AuctionErrorCode implements ErrorCode {
     NOT_WINNER(FORBIDDEN, "낙찰자가 아닙니다."),
     AUCTION_ACCESS_FORBIDDEN(FORBIDDEN, "해당 경매에 접근할 수 없습니다."),
     AUCTION_NOT_FOUND(NOT_FOUND, "경매를 찾을 수 없습니다."),
+    AUCTION_START_UNAVAILABLE(SERVICE_UNAVAILABLE, "결제 점검 중에는 정식 경매를 시작할 수 없어요."),
     AUCTION_ELASTIC_ERROR(INTERNAL_SERVER_ERROR, "Elasticsearch 오류가 발생했습니다.");
 
     private final HttpStatus httpStatus;

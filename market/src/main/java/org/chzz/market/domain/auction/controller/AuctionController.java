@@ -21,6 +21,7 @@ import org.chzz.market.domain.auction.service.AuctionLookupService;
 import org.chzz.market.domain.auction.service.AuctionMyService;
 import org.chzz.market.domain.auction.service.AuctionSearchService;
 import org.chzz.market.domain.auction.service.AuctionTestService;
+import org.chzz.market.domain.auction.service.AuctionStartAvailability;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -42,6 +43,8 @@ public class AuctionController implements AuctionApi {
     private final AuctionTestService testService;
     private final AuctionMyService auctionMyService;
     private final AuctionSearchService auctionSearchService;
+
+    private final AuctionStartAvailability auctionStartAvailability;
 
     /**
      * 경매 목록 조회
@@ -141,6 +144,9 @@ public class AuctionController implements AuctionApi {
     public ResponseEntity<Void> registerAuction(@LoginUser Long userId,
                                                 @RequestBody @Valid RegisterRequest request) {
         AuctionRegisterType type = request.auctionRegisterType();
+        if (type == AuctionRegisterType.REGISTER) {
+            auctionStartAvailability.requireAvailable();
+        }
         type.getService().register(userId, request);//요청 타입에 따라 다른 서비스 호출
         return ResponseEntity.status(HttpStatus.CREATED).build();
     }
@@ -156,6 +162,9 @@ public class AuctionController implements AuctionApi {
                                                @RequestParam String description,
                                                @RequestParam AuctionStatus status,
                                                @RequestParam Integer minPrice) {
+        if (status != AuctionStatus.PRE) {
+            auctionStartAvailability.requireAvailable();
+        }
         testService.test(userId, seconds, name, description, status, minPrice);
         return ResponseEntity.status(HttpStatus.CREATED).build();
     }
